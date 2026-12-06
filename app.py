@@ -392,6 +392,29 @@ h1, h2, h3, h4 {
     white-space: normal !important;
     word-break: break-word !important;
 }
+
+/* 讓側邊欄的數字輸入框與文字輸入框反白（純白底＋清楚黑框） */
+[data-testid="stSidebar"] [data-testid="stNumberInput"] > div > div,
+[data-testid="stSidebar"] [data-testid="stTextInput"] > div > div > input {
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+    border: 1.5px solid #333333 !important;
+    border-radius: 8px !important;
+}
+
+/* 數字輸入框右側 +/- 按鈕背景與白底融合 */
+[data-testid="stSidebar"] [data-testid="stNumberInput"] button {
+    background-color: #F5F5F5 !important;
+    color: #000000 !important;
+    border-color: #CCCCCC !important;
+}
+
+/* 點擊輸入時加深邊框，提示目前正在輸入 */
+[data-testid="stSidebar"] [data-testid="stNumberInput"] > div > div:focus-within,
+[data-testid="stSidebar"] [data-testid="stTextInput"] > div > div > input:focus {
+    border-color: #000000 !important;
+    box-shadow: 0 0 0 2px rgba(0, 200, 200, 0.35) !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
