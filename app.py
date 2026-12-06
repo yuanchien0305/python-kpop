@@ -292,10 +292,6 @@ if "search_types" not in st.session_state:
 
 st.markdown("""
 <style>
-    .block-container {
-        padding-top: 1.2rem;
-    }
-
     /* 左側邊欄背景與邊框 */
     [data-testid="stSidebar"] {
         background-color: #E2E2E2;
@@ -373,6 +369,29 @@ st.markdown("""
         border-color: #000000;
         color: #000000;
     }
+</style>
+""", unsafe_allow_html=True)
+
+# 額外樣式修正：增加網頁頂部留白、防止標題與表格文字被切斷
+st.markdown("""
+<style>
+/* 1. 增加頁面頂部安全距離，避免最上方標題被瀏覽器或工具列切到 */
+.block-container {
+    padding-top: 3rem !important;
+}
+
+/* 2. 確保所有標題文字自動換行、不被水平截斷 */
+h1, h2, h3, h4 {
+    white-space: normal !important;
+    overflow: visible !important;
+    line-height: 1.4 !important;
+}
+
+/* 3. 讓月曆與資料表格儲存格文字完整顯示不被省略號截斷 */
+[data-testid="stDataFrame"] td, [data-testid="stDataFrame"] th {
+    white-space: normal !important;
+    word-break: break-word !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -457,7 +476,6 @@ st.markdown("# K-POP Planner")
 st.markdown("##### 韓團活動資訊整合與預算規劃系統（未來半年內）")
 st.write("")
 
-# 先用目前已經保存在 selected_budget_ids 的項目算出卡片數值（若畫面列有變動，下方渲染時會同步更新）
 selected_df = (
     df_all[df_all["event_id"].isin(st.session_state.selected_budget_ids)]
     if (not df_all.empty and st.session_state.selected_budget_ids)
@@ -559,7 +577,6 @@ else:
             if idx < len(rows_list) - 1:
                 st.markdown("<hr style='margin: 6px 0; border-top: 1px solid #DDD;'>", unsafe_allow_html=True)
 
-        # 若剛剛有勾選或取消勾選，立刻重跑一次讓上方卡片數字與橫幅同步最新
         if selection_changed:
             st.rerun()
 
