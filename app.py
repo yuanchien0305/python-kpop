@@ -260,25 +260,100 @@ def render_personal_calendar(confirmed_events):
 
 
 # -------------------------
-# 初始化 Session State 與樣式
+# 初始化 Session State 與自訂 CSS 排版
 # -------------------------
 if "current_page" not in st.session_state:
     st.session_state.current_page = "search"
-if "selected_events" not in st.session_state:
-    st.session_state.selected_events = set()
 if "confirmed_events" not in st.session_state:
     st.session_state.confirmed_events = []
+if "search_group" not in st.session_state:
+    st.session_state.search_group = "IVE"
+if "search_types" not in st.session_state:
+    st.session_state.search_types = ["演唱會", "見面會", "專輯"]
 
 st.markdown("""
 <style>
-.block-container {
-    padding-top: 1rem;
-}
-[data-testid="stMetric"] {
-    border: 1px solid #888;
-    border-radius: 12px;
-    padding: 12px;
-}
+    .block-container {
+        padding-top: 1.2rem;
+    }
+
+    /* 左側邊欄背景與邊框 */
+    [data-testid="stSidebar"] {
+        background-color: #E2E2E2;
+        border-right: 1px solid #999999;
+    }
+
+    /* 數據卡片外框（已選項目、總花費、剩餘預算） */
+    .metric-card {
+        border: 1.5px solid #333333;
+        border-radius: 15px;
+        padding: 15px 20px;
+        background-color: #FFFFFF;
+        margin-bottom: 10px;
+    }
+    .metric-label {
+        font-size: 16px;
+        color: #111111;
+        margin-bottom: 8px;
+    }
+    .metric-value {
+        font-size: 30px;
+        font-weight: 600;
+        text-align: center;
+        color: #000000;
+    }
+
+    /* 預算狀態橫幅 */
+    .status-banner-ok {
+        background-color: #C8FFFF;
+        border: 1.5px solid #333333;
+        border-radius: 6px;
+        padding: 8px 12px;
+        text-align: center;
+        font-size: 16px;
+        font-weight: 500;
+        color: #000000;
+        margin: 10px 0 20px 0;
+    }
+    .status-banner-over {
+        background-color: #FFD6D6;
+        border: 1.5px solid #CC0000;
+        border-radius: 6px;
+        padding: 8px 12px;
+        text-align: center;
+        font-size: 16px;
+        font-weight: 500;
+        color: #990000;
+        margin: 10px 0 20px 0;
+    }
+    .status-banner-info {
+        background-color: #F2F4F4;
+        border: 1.5px solid #666666;
+        border-radius: 6px;
+        padding: 8px 12px;
+        text-align: center;
+        font-size: 16px;
+        font-weight: 500;
+        color: #222222;
+        margin: 10px 0 20px 0;
+    }
+
+    /* 淺藍底黑框按鈕樣式 */
+    div.stButton > button, div.stDownloadButton > button {
+        background-color: #C8FFFF;
+        color: #000000;
+        border: 1.5px solid #333333;
+        border-radius: 6px;
+        font-size: 17px;
+        font-weight: 500;
+        padding: 0.4rem 1rem;
+        width: 100%;
+    }
+    div.stButton > button:hover, div.stDownloadButton > button:hover {
+        background-color: #A6F2F2;
+        border-color: #000000;
+        color: #000000;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -290,14 +365,12 @@ if st.session_state.current_page == "calendar":
     st.stop()
 
 # -------------------------
-# 主畫面：搜尋設定、勾選算預算、加入行事曆
+# 左側邊欄：Search Settings
 # -------------------------
-left, right = st.columns([1, 2.2])
-
-with left:
+with st.sidebar:
     st.markdown("## Search Settings")
 
-    budget = st.number_input(
+    budget_limit = st.number_input(
         "請輸入總預算（NT$）",
         min_value=0,
         value=15000,
@@ -305,130 +378,167 @@ with left:
     )
 
     group_input = st.text_input(
-        "團體名稱",
-        value="IVE",
+        "團體名稱（留空顯示全部）",
+        value=st.session_state.search_group,
         placeholder="例如：IVE、TWICE、EXO",
     )
 
-    st.write("活動類型")
-    show_concert = st.checkbox("演唱會", value=True)
-    show_fanmeeting = st.checkbox("見面會", value=True)
-    show_album = st.checkbox("專輯", value=True)
+    st.markdown("活動類型")
+    chk_concert = st.checkbox("演唱會", value="演唱會" in st.session_state.search_types)
+    chk_fanmeeting = st.checkbox("見面會", value="見面會" in st.session_state.search_types)
+    chk_album = st.checkbox("專輯", value="專輯" in st.session_state.search_types)
 
-    st.button("搜尋活動", use_container_width=True)
+    st.write("")
+    if st.button("搜尋活動", use_container_width=True):
+        st.session_state.search_group = group_input.strip()
+        picked_types = []
+        if chk_concert:
+            picked_types.append("演唱會")
+        if chk_fanmeeting:
+            picked_types.append("見面會")
+        if chk_album:
+            picked_types.append("專輯")
+        st.session_state.search_types = picked_types
 
     st.divider()
     if st.button(f"查看個人行事曆（{len(st.session_state.confirmed_events)}）", use_container_width=True):
         st.session_state.current_page = "calendar"
         st.rerun()
 
-# 篩選團體與半年內活動／專輯
-matched_groups = find_group(df_all, group_input) if group_input.strip() else []
-selected_types = []
-if show_concert:
-    selected_types.append("演唱會")
-if show_fanmeeting:
-    selected_types.append("見面會")
-if show_album:
-    selected_types.append("專輯")
+# -------------------------
+# 篩選未來半年內活動與專輯
+# -------------------------
+active_group = st.session_state.search_group
+active_types = st.session_state.search_types
+matched_groups = find_group(df_all, active_group) if active_group else []
 
-if df_all.empty:
-    filtered_events = df_all.copy()
-elif not group_input.strip():
+if df_all.empty or not active_types:
+    filtered_events = df_all.iloc[0:0].copy()
+elif not active_group:
     all_groups = sorted(df_all["group"].dropna().unique().tolist())
     filtered_events = search_events(df_all, all_groups, months=6)
-    filtered_events = filtered_events[filtered_events["type"].isin(selected_types)].reset_index(drop=True)
+    filtered_events = filtered_events[filtered_events["type"].isin(active_types)].reset_index(drop=True)
 elif not matched_groups:
     filtered_events = df_all.iloc[0:0].copy()
 else:
     filtered_events = search_events(df_all, matched_groups, months=6)
-    filtered_events = filtered_events[filtered_events["type"].isin(selected_types)].reset_index(drop=True)
+    filtered_events = filtered_events[filtered_events["type"].isin(active_types)].reset_index(drop=True)
 
-# 計算目前勾選項目的總花費與數量（依所有曾勾選的 event_id 計算，避免切換搜尋時漏算）
-if not df_all.empty and st.session_state.selected_events:
-    selected_all_df = df_all[df_all["event_id"].isin(st.session_state.selected_events)]
+# -------------------------
+# 右側主畫面：K-POP Planner
+# -------------------------
+st.markdown("# K-POP Planner")
+st.markdown("##### 韓團活動資訊整合與預算規劃系統（未來半年內）")
+st.write("")
+
+# 確保所有活動都有勾選 key，並統計目前已勾選項目
+checked_ids = []
+if not df_all.empty:
+    for _, r in df_all.iterrows():
+        ev_id = str(r["event_id"])
+        chk_key = f"chk_event_{ev_id}"
+        if chk_key not in st.session_state:
+            st.session_state[chk_key] = False
+        if st.session_state[chk_key]:
+            checked_ids.append(ev_id)
+
+selected_df = df_all[df_all["event_id"].isin(checked_ids)] if checked_ids else df_all.iloc[0:0]
+total_count = len(selected_df)
+total_cost = int(selected_df["price"].sum()) if not selected_df.empty else 0
+remaining_budget = int(budget_limit) - total_cost
+
+# 1. 上方三張數據卡片
+c1, c2, c3 = st.columns(3)
+with c1:
+    st.markdown(f"""
+    <div class="metric-card">
+        <div class="metric-label">已勾選項目</div>
+        <div class="metric-value">{total_count} 項</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+with c2:
+    st.markdown(f"""
+    <div class="metric-card">
+        <div class="metric-label">總花費</div>
+        <div class="metric-value">NT$ {total_cost:,}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+with c3:
+    st.markdown(f"""
+    <div class="metric-card">
+        <div class="metric-label">剩餘預算</div>
+        <div class="metric-value">NT$ {remaining_budget:,}</div>
+    </div>
+    """, unsafe_allow_html=True)
+
+# 2. 預算比較狀態橫幅
+if total_count == 0:
+    st.markdown('<div class="status-banner-info">請先勾選想參加的活動或專輯。</div>', unsafe_allow_html=True)
+elif total_cost > budget_limit:
+    exceeded = total_cost - int(budget_limit)
+    st.markdown(
+        f'<div class="status-banner-over">總花費已超出預算！超出金額：NT$ {exceeded:,}</div>',
+        unsafe_allow_html=True,
+    )
 else:
-    selected_all_df = df_all.iloc[0:0]
+    st.markdown(
+        f'<div class="status-banner-ok">計畫可執行！剩餘預算：NT$ {remaining_budget:,}</div>',
+        unsafe_allow_html=True,
+    )
 
-total = int(selected_all_df["price"].sum()) if not selected_all_df.empty else 0
-count = len(selected_all_df)
-remaining = int(budget) - total
+# 3. 近期活動與專輯勾選清單
+display_group = ", ".join(matched_groups) if matched_groups else (active_group or "所有團體")
+st.markdown(f"### {display_group} 近期活動與專輯")
 
-with right:
-    st.title("K-POP Planner")
-    st.caption("韓團活動資訊整合與預算規劃系統（未來半年內）")
+if df_all.empty:
+    st.info("目前尚無活動資料，請確認 activities.csv 是否已產生。")
+elif active_group and not matched_groups:
+    st.warning(f'找不到符合「{active_group}」的團體，請檢查拼字或更換關鍵字。')
+elif filtered_events.empty:
+    st.info("未來半年內找不到符合目前條件的活動或專輯，請調整左側搜尋設定。")
+else:
+    if matched_groups and [g.lower() for g in matched_groups] != [active_group.lower()]:
+        st.caption("已為您比對並顯示：" + ", ".join(matched_groups))
 
-    # 預算計算結果卡片
-    st.subheader("預算計算結果")
-    m1, m2, m3 = st.columns(3)
-    m1.metric("已勾選項目", f"{count} 項")
-    m2.metric("總花費", f"NT$ {total:,}")
-    m3.metric("剩餘預算", f"NT$ {remaining:,}")
-
-    if count == 0:
-        st.info("請先勾選想參加的活動或專輯。")
-    elif total > budget:
-        exceeded = total - budget
-        st.error(f"總花費已超出預算！超出金額：NT$ {exceeded:,}")
-    else:
-        st.success(f"計畫可執行！剩餘預算：NT$ {remaining:,}")
-
-    # 顯示搜尋結果與勾選清單
-    heading_group = ", ".join(matched_groups) if matched_groups else (group_input.strip() or "全部團體")
-    st.subheader(f"{heading_group} 近期活動與專輯")
-
-    if df_all.empty:
-        st.warning("目前尚無活動資料，請確認 activities.csv 是否已產生。")
-    elif group_input.strip() and not matched_groups:
-        st.warning(f'找不到符合「{group_input.strip()}」的團體，請檢查拼字或更換關鍵字。')
-    elif filtered_events.empty:
-        st.info("在未來半年內找不到符合目前類型篩選的活動或專輯。")
-    else:
-        if matched_groups and [g.lower() for g in matched_groups] != [group_input.strip().lower()]:
-            st.caption("已為您比對並顯示：" + ", ".join(matched_groups))
-
-        h1, h2, h3, h4, h5 = st.columns([2.8, 1.2, 1.3, 1.5, 1.2])
-        h1.write("**活動／專輯名稱**")
-        h2.write("**類型**")
-        h3.write("**日期**")
-        h4.write("**場地**")
-        h5.write("**價格**")
+    with st.container(border=True):
+        h1, h2, h3, h4, h5 = st.columns([0.65, 3.0, 1.1, 1.3, 1.25])
+        h2.markdown("**團體與活動／專輯名稱**")
+        h3.markdown("**類型**")
+        h4.markdown("**日期**")
+        h5.markdown("**價格**")
         st.divider()
 
-        for _, row in filtered_events.iterrows():
+        rows_list = list(filtered_events.iterrows())
+        for idx, (_, row) in enumerate(rows_list):
             ev_id = str(row["event_id"])
-            key = f"event_{ev_id}"
-            if key not in st.session_state:
-                st.session_state[key] = ev_id in st.session_state.selected_events
+            chk_key = f"chk_event_{ev_id}"
+            r1, r2, r3, r4, r5 = st.columns([0.65, 3.0, 1.1, 1.3, 1.25])
 
-            c1, c2, c3, c4, c5 = st.columns([2.8, 1.2, 1.3, 1.5, 1.2])
-            with c1:
-                label = f"{row['group']}｜{row['activity_name']}"
-                checked = st.checkbox(label, key=key)
-            with c2:
+            with r1:
+                st.checkbox("", key=chk_key, label_visibility="collapsed")
+            with r2:
+                st.write(f"**{row['group']}**｜{row['activity_name']}")
+            with r3:
                 st.write(str(row["type"]))
-            with c3:
+            with r4:
                 st.write(row["date"].strftime("%Y/%m/%d"))
-            with c4:
-                venue_val = row["venue"] if "venue" in row and pd.notna(row["venue"]) and str(row["venue"]).strip() else "-"
-                st.write(str(venue_val))
-            with c5:
+            with r5:
                 st.write(format_price_text(row["price"]))
 
-            if checked:
-                st.session_state.selected_events.add(ev_id)
-            else:
-                st.session_state.selected_events.discard(ev_id)
+            if idx < len(rows_list) - 1:
+                st.markdown("<hr style='margin: 6px 0; border-top: 1px solid #DDD;'>", unsafe_allow_html=True)
 
-    st.divider()
+st.write("")
 
-    # 將勾選項目存入 confirmed_events 並切換至個人網頁行事曆
-    if st.button("將選取的活動加入行事曆", use_container_width=True, type="primary"):
-        if df_all.empty or not st.session_state.selected_events:
-            st.warning("請先勾選想參加的活動或專輯。")
-        else:
-            picked = df_all[df_all["event_id"].isin(st.session_state.selected_events)].copy()
-            picked["date"] = picked["date"].dt.strftime("%Y-%m-%d")
-            st.session_state.confirmed_events = picked.to_dict("records")
-            st.session_state.current_page = "calendar"
-            st.rerun()
+# 4. 加入行事曆按鈕
+if st.button("將選取的活動加入行事曆", use_container_width=True):
+    if not checked_ids:
+        st.warning("請先勾選想參加的活動或專輯。")
+    else:
+        picked = df_all[df_all["event_id"].isin(checked_ids)].copy()
+        picked["date"] = picked["date"].dt.strftime("%Y-%m-%d")
+        st.session_state.confirmed_events = picked.to_dict("records")
+        st.session_state.current_page = "calendar"
+        st.rerun()
