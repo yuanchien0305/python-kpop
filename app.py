@@ -126,10 +126,16 @@ def highlight_event_cells(val):
 
 def render_personal_calendar(confirmed_events):
     """個人網頁行事曆頁面"""
-    top_col1, top_col2 = st.columns([3.5, 1.5])
+    top_col1, top_col2, top_col3 = st.columns([3.0, 1.3, 1.2])
     with top_col1:
         st.subheader("個人網頁行事曆")
     with top_col2:
+        if confirmed_events and st.button("清空行事曆", use_container_width=True):
+            st.session_state.confirmed_events = []
+            st.session_state.pop("cal_year", None)
+            st.session_state.pop("cal_month", None)
+            st.rerun()
+    with top_col3:
         if st.button("返回活動列表", use_container_width=True):
             st.session_state.current_page = "search"
             st.rerun()
@@ -232,7 +238,7 @@ def render_personal_calendar(confirmed_events):
     if month_df.empty:
         st.caption("本月尚無已安排的追星活動，可使用上方左右箭頭切換其他月份。")
     else:
-        for _, row in month_df.iterrows():
+        for idx, row in month_df.iterrows():
             group_prefix = (
                 f"【{row['group']}】"
                 if "group" in row and pd.notna(row["group"]) and str(row["group"]).strip() != ""
@@ -247,7 +253,18 @@ def render_personal_calendar(confirmed_events):
             price_str = format_price_text(row["price"]) if "price" in row else "票價未定"
             detail_parts = [p for p in [type_str, venue_str, price_str] if p]
             detail_text = f"（{' ｜ '.join(detail_parts)}）" if detail_parts else ""
-            st.write(f"- **{row['date_str']}** ｜ {group_prefix}{row['activity_name']}{detail_text}")
+
+            info_col, del_col = st.columns([5.5, 1.0])
+            with info_col:
+                st.write(f"- **{row['date_str']}** ｜ {group_prefix}{row['activity_name']}{detail_text}")
+            with del_col:
+                ev_id_str = str(row.get("event_id", idx))
+                if st.button("移除", key=f"del_cal_{ev_id_str}_{idx}", use_container_width=True):
+                    st.session_state.confirmed_events = [
+                        item for item in st.session_state.confirmed_events
+                        if str(item.get("event_id")) != ev_id_str
+                    ]
+                    st.rerun()
 
     st.write("")
     ics_data = generate_ics_text(cal_df_raw)
@@ -532,13 +549,21 @@ else:
 
 st.write("")
 
-# 4. 加入行事曆按鈕
+# 4. 加入行事曆按鈕（合併既有項目，不覆蓋先前加入的活動）
 if st.button("將選取的活動加入行事曆", use_container_width=True):
     if not checked_ids:
         st.warning("請先勾選想參加的活動或專輯。")
     else:
         picked = df_all[df_all["event_id"].isin(checked_ids)].copy()
         picked["date"] = picked["date"].dt.strftime("%Y-%m-%d")
-        st.session_state.confirmed_events = picked.to_dict("records")
+        new_records = picked.to_dict("records")
+
+        merged_by_id = {}
+        for item in st.session_state.confirmed_events:
+            merged_by_id[str(item.get("event_id"))] = item
+        for item in new_records:
+            merged_by_id[str(item.get("event_id"))] = item
+
+        st.session_state.confirmed_events = list(merged_by_id.values())
         st.session_state.current_page = "calendar"
         st.rerun()
