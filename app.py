@@ -283,6 +283,8 @@ if "current_page" not in st.session_state:
     st.session_state.current_page = "search"
 if "confirmed_events" not in st.session_state:
     st.session_state.confirmed_events = []
+if "selected_budget_ids" not in st.session_state:
+    st.session_state.selected_budget_ids = set()
 if "search_group" not in st.session_state:
     st.session_state.search_group = "IVE"
 if "search_types" not in st.session_state:
@@ -418,6 +420,13 @@ with st.sidebar:
         st.session_state.search_types = picked_types
 
     st.divider()
+    if st.button("清除已選預算項目", use_container_width=True):
+        st.session_state.selected_budget_ids = set()
+        for k in list(st.session_state.keys()):
+            if k.startswith("chk_event_"):
+                st.session_state[k] = False
+        st.rerun()
+
     if st.button(f"查看個人行事曆（{len(st.session_state.confirmed_events)}）", use_container_width=True):
         st.session_state.current_page = "calendar"
         st.rerun()
@@ -448,18 +457,12 @@ st.markdown("# K-POP Planner")
 st.markdown("##### 韓團活動資訊整合與預算規劃系統（未來半年內）")
 st.write("")
 
-# 確保所有活動都有勾選 key，並統計目前已勾選項目
-checked_ids = []
-if not df_all.empty:
-    for _, r in df_all.iterrows():
-        ev_id = str(r["event_id"])
-        chk_key = f"chk_event_{ev_id}"
-        if chk_key not in st.session_state:
-            st.session_state[chk_key] = False
-        if st.session_state[chk_key]:
-            checked_ids.append(ev_id)
-
-selected_df = df_all[df_all["event_id"].isin(checked_ids)] if checked_ids else df_all.iloc[0:0]
+# 先用目前已經保存在 selected_budget_ids 的項目算出卡片數值（若畫面列有變動，下方渲染時會同步更新）
+selected_df = (
+    df_all[df_all["event_id"].isin(st.session_state.selected_budget_ids)]
+    if (not df_all.empty and st.session_state.selected_budget_ids)
+    else df_all.iloc[0:0]
+)
 total_count = len(selected_df)
 total_cost = int(selected_df["price"].sum()) if not selected_df.empty else 0
 remaining_budget = int(budget_limit) - total_cost
@@ -527,14 +530,16 @@ else:
         h5.markdown("**價格**")
         st.divider()
 
+        selection_changed = False
         rows_list = list(filtered_events.iterrows())
         for idx, (_, row) in enumerate(rows_list):
             ev_id = str(row["event_id"])
             chk_key = f"chk_event_{ev_id}"
-            r1, r2, r3, r4, r5 = st.columns([0.65, 3.0, 1.1, 1.3, 1.25])
+            is_selected = ev_id in st.session_state.selected_budget_ids
 
+            r1, r2, r3, r4, r5 = st.columns([0.65, 3.0, 1.1, 1.3, 1.25])
             with r1:
-                st.checkbox("", key=chk_key, label_visibility="collapsed")
+                checked = st.checkbox("", value=is_selected, key=chk_key, label_visibility="collapsed")
             with r2:
                 st.write(f"**{row['group']}**｜{row['activity_name']}")
             with r3:
@@ -544,17 +549,28 @@ else:
             with r5:
                 st.write(format_price_text(row["price"]))
 
+            if checked and not is_selected:
+                st.session_state.selected_budget_ids.add(ev_id)
+                selection_changed = True
+            elif not checked and is_selected:
+                st.session_state.selected_budget_ids.discard(ev_id)
+                selection_changed = True
+
             if idx < len(rows_list) - 1:
                 st.markdown("<hr style='margin: 6px 0; border-top: 1px solid #DDD;'>", unsafe_allow_html=True)
+
+        # 若剛剛有勾選或取消勾選，立刻重跑一次讓上方卡片數字與橫幅同步最新
+        if selection_changed:
+            st.rerun()
 
 st.write("")
 
 # 4. 加入行事曆按鈕（合併既有項目，不覆蓋先前加入的活動）
 if st.button("將選取的活動加入行事曆", use_container_width=True):
-    if not checked_ids:
+    if not st.session_state.selected_budget_ids:
         st.warning("請先勾選想參加的活動或專輯。")
     else:
-        picked = df_all[df_all["event_id"].isin(checked_ids)].copy()
+        picked = df_all[df_all["event_id"].isin(st.session_state.selected_budget_ids)].copy()
         picked["date"] = picked["date"].dt.strftime("%Y-%m-%d")
         new_records = picked.to_dict("records")
 
