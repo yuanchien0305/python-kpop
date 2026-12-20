@@ -1,9 +1,11 @@
 K-POP Planner
+
 韓團活動資訊整合與預算規劃系統（未來半年內）。透過 Python 與 Streamlit 建置，協助使用者查詢 K-POP 團體的近期演唱會、見面會及專輯資訊，即時試算並控管追星預算，並提供個人網頁行事曆與 .ics 行程匯出功能。
 
-線上體驗：Streamlit 應用程式：https://python-kpop-zpaibiyyxwfa9zasprjpvn.streamlit.app/
+Streamlit 應用程式：https://python-kpop-zpaibiyyxwfa9zasprjpvn.streamlit.app/
 
 核心功能：
+
 自動資料蒐集與快取（scraper.py）：
 透過 auto_update_if_stale() 於首次載入時檢查資料時效（預設 max_age_hours=6），避免每次操作重複執行爬蟲。資料來源包含 TicketTW（演唱會）與 K-MONSTAR（專輯），整理後儲存為 SQLite 資料庫與 activities.csv。
 
@@ -22,7 +24,9 @@ search_events() 篩選未來半年內符合條件的活動與專輯，並依日�
 支援移除單筆活動、清空行事曆，並透過 generate_ics_text() 匯出標準 kpop_calendar.ics 檔案，方便匯入手機或電腦內建行事曆。
 
 檔案結構
+
 python-kpop/
+
 ├── app.py              # Streamlit 主程式（搜尋、預算計算、個人行事曆與 .ics 匯出）
 
 ├── scraper.py          # 網頁爬蟲與 6 小時快取更新模組
@@ -32,6 +36,7 @@ python-kpop/
 ├── requirements.txt    # 專案相依套件清單
 
 └── README.md           # 專案說明文件
+
 
 環境與執行方式
 
@@ -43,7 +48,9 @@ pip install -r requirements.txt
 streamlit run app.py
 啟動後程式會自動檢查 activities.csv 與資料庫是否需要更新，並於瀏覽器開啟介面。
 
+
 操作步驟
+
 1.在左側 Search Settings 輸入總預算（NT$）、團體名稱，並勾選想查詢的活動類型後點擊「搜尋活動」。
 
 2.在右側清單勾選想參加的活動或專輯，即時檢視總花費、剩餘預算與超支警示；可切換其他團體繼續勾選累計。
@@ -53,6 +60,7 @@ streamlit run app.py
 4.若需要匯入外部行事曆，點擊「下載行事曆檔案 (.ics)」即可取得 kpop_calendar.ics。
 
 核心函式一覽（app.py）
+
 load_events()：
 讀取 activities.csv 並整理日期與價格型別；若檔案不存在則回傳空資料表。
 
