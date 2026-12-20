@@ -4,19 +4,19 @@ K-POP Planner
 線上體驗：Streamlit 應用程式：https://python-kpop-zpaibiyyxwfa9zasprjpvn.streamlit.app/
 
 核心功能：
-自動資料蒐集與快取（scraper.py）
+自動資料蒐集與快取（scraper.py）：
 透過 auto_update_if_stale() 於首次載入時檢查資料時效（預設 max_age_hours=6），避免每次操作重複執行爬蟲。資料來源包含 TicketTW（演唱會）與 K-MONSTAR（專輯），整理後儲存為 SQLite 資料庫與 activities.csv。
 
-條件搜尋與智慧比對（app.py）
+條件搜尋與智慧比對（app.py）：
 可設定總預算（NT$）、輸入團體名稱（留空顯示全部）及勾選活動類型（演唱會、見面會、專輯）。
 find_group() 支援大小寫不拘的 完全符合 → 部分符合 → 近似拼字（difflib.get_close_matches） 比對。
 search_events() 篩選未來半年內符合條件的活動與專輯，並依日期排序顯示。
 
-即時預算追蹤與超支提醒
+即時預算追蹤與超支提醒：
 使用 st.session_state.selected_budget_ids 記錄已勾選的 event_id，切換搜尋其他團體時仍會保留累計金額。
 上方數據卡片即時顯示「已勾選項目」、「總花費」與「剩餘預算」，並透過橫幅提示計畫可執行或超出預算金額。
 
-個人網頁行事曆與 .ics 匯出
+個人網頁行事曆與 .ics 匯出：
 將選取的活動加入行事曆時會與既有項目合併，不會覆蓋先前加入的行程。
 使用 Python 內建 calendar 模組產生月曆檢視，標記有活動的日期，並自動偵測同日行程衝堂發出提醒。
 支援移除單筆活動、清空行事曆，並透過 generate_ics_text() 匯出標準 kpop_calendar.ics 檔案，方便匯入手機或電腦內建行事曆。
