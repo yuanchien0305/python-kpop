@@ -24,12 +24,17 @@ search_events() 篩選未來半年內符合條件的活動與專輯，並依日�
 檔案結構
 python-kpop/
 ├── app.py              # Streamlit 主程式（搜尋、預算計算、個人行事曆與 .ics 匯出）
+
 ├── scraper.py          # 網頁爬蟲與 6 小時快取更新模組
+
 ├── activities.csv      # 活動與專輯資料表（由 scraper.py 產生與更新）
+
 ├── requirements.txt    # 專案相依套件清單
+
 └── README.md           # 專案說明文件
 
 環境與執行方式
+
 1.安裝相依套件
 pip install -r requirements.txt
 （主要使用套件：streamlit、pandas 等，以及 Python 內建的 calendar、datetime、difflib、pathlib。）
@@ -40,8 +45,11 @@ streamlit run app.py
 
 操作步驟
 1.在左側 Search Settings 輸入總預算（NT$）、團體名稱，並勾選想查詢的活動類型後點擊「搜尋活動」。
+
 2.在右側清單勾選想參加的活動或專輯，即時檢視總花費、剩餘預算與超支警示；可切換其他團體繼續勾選累計。
+
 3.點擊「將選取的活動加入行事曆」，切換至個人網頁行事曆檢視月曆排程與同日衝堂提醒。
+
 4.若需要匯入外部行事曆，點擊「下載行事曆檔案 (.ics)」即可取得 kpop_calendar.ics。
 
 核心函式一覽（app.py）
